@@ -1,0 +1,24 @@
+import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { boardsRoute } from './modules/boards/boards.routes';
+
+const PORT = Number(Bun.env.PORT) || 3000;
+
+const app = new Hono()
+  .get('/', (c) => {
+    const lastSlug = getCookie(c, 'last_board');
+    if (lastSlug && getCookie(c, `board_admin_${lastSlug}`)) {
+      return c.redirect(`/b/${lastSlug}`);
+    }
+    return c.json({ message: 'No active board found. POST /api/boards to create one.' });
+  })
+  .route('/api/boards', boardsRoute);
+
+export type AppType = typeof app;
+
+const server = Bun.serve({
+  port: PORT,
+  fetch: (request) => app.fetch(request),
+});
+
+console.log(`Hono server running on http://localhost:${server.port}`);

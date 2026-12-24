@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.bun-cache/
+
+# Local SQLite data (including WAL sidecar files)
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+Thumbs.db
