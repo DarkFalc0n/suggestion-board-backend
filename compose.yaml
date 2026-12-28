@@ -1,0 +1,23 @@
+name: boards-backend
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: boards-backend:1.5.0
+    restart: unless-stopped
+    ports:
+      # Container always listens on 3000; change the host port with HOST_PORT.
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      # NODE_ENV=production marks admin cookies Secure, so serve over HTTPS.
+      # For plain-HTTP local testing run: NODE_ENV=development docker compose up
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+    volumes:
+      # Persists /data/boards.db (and any SQLite sidecar files) across restarts.
+      - boards-data:/data
+
+volumes:
+  boards-data:
