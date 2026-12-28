@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
+import { db } from './db';
 import { boardsRoute } from './modules/boards/boards.routes';
 
 const PORT = Number(Bun.env.PORT) || 3000;
@@ -11,6 +12,14 @@ const app = new Hono()
       return c.redirect(`/b/${lastSlug}`);
     }
     return c.json({ message: 'No active board found. POST /api/boards to create one.' });
+  })
+  .get('/health', (c) => {
+    try {
+      db.query('SELECT 1').get();
+      return c.json({ status: 'ok' });
+    } catch {
+      return c.json({ status: 'error' }, 503);
+    }
   })
   .route('/api/boards', boardsRoute);
 

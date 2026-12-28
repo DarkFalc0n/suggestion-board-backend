@@ -142,6 +142,10 @@ Suggestion lists are returned newest first; suggestions created within the same 
 { "message": "No active board found. POST /api/boards to create one." }
 ```
 
+### Health check
+
+`GET /health` verifies that the SQLite connection is usable and returns `200` with `{ "status": "ok" }`, or `503` with `{ "status": "error" }` if the database check fails. The Docker `HEALTHCHECK` uses this endpoint.
+
 ## Frontend note
 
 This repository is the API backend only. `shareUrl`, the root redirect, and the claim redirect all point to `/b/<slug>`, which is intended to be served by a separate frontend. This backend does not serve that page, so following those links returns `404` until a frontend is added. The API itself is fully functional.
