@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { db } from './db';
 import { corsMiddleware } from './lib/cors';
+import { getFrontendBoardUrl } from './lib/frontend';
 import { boardsRoute } from './modules/boards/boards.routes';
 
 const PORT = Number(Bun.env.PORT) || 3000;
@@ -11,7 +12,7 @@ const app = new Hono()
   .get('/', (c) => {
     const lastSlug = getCookie(c, 'last_board');
     if (lastSlug && getCookie(c, `board_admin_${lastSlug}`)) {
-      return c.redirect(`/b/${lastSlug}`);
+      return c.redirect(getFrontendBoardUrl(lastSlug));
     }
     return c.json({ message: 'No active board found. POST /api/boards to create one.' });
   })

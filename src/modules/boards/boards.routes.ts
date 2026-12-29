@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { isValidAdminToken, setAdminCookie } from '../../lib/auth';
+import { getFrontendBoardUrl } from '../../lib/frontend';
 import { loadBoard, requireAdmin, type BoardEnv } from './boards.middleware';
 import {
   createBoard,
@@ -168,5 +169,5 @@ export const boardsRoute = new Hono<BoardEnv>()
     }
 
     setAdminCookie(c, board.slug, token);
-    return c.redirect(`/b/${board.slug}`);
+    return c.redirect(getFrontendBoardUrl(board.slug));
   });
