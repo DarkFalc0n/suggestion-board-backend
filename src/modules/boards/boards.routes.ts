@@ -68,6 +68,7 @@ export const boardsRoute = new Hono<BoardEnv>()
       {
         slug,
         title,
+        edited: false,
         shareUrl: `/b/${slug}`,
         claimUrl: `/api/boards/${slug}/claim?token=${rawAdminToken}`,
       },
@@ -106,6 +107,7 @@ export const boardsRoute = new Hono<BoardEnv>()
       title: board.title,
       createdAt: board.created_at,
       isAdmin,
+      edited: board.edited === 1,
       ...suggestionsPage,
     });
   })
@@ -156,8 +158,8 @@ export const boardsRoute = new Hono<BoardEnv>()
       return c.json({ error: 'Title is required (max 100 chars)' }, 400);
     }
 
-    updateBoardTitle(board.id, title);
-    return c.json({ slug: board.slug, title });
+    const edited = updateBoardTitle(board.id, title);
+    return c.json({ slug: board.slug, title, edited });
   })
   // Claim admin access on a new device via recovery link
   .get('/:slug/claim', loadBoard, (c) => {

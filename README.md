@@ -72,7 +72,9 @@ Migrations are ordered SQL blocks in the `migrations` array in `src/migrations.t
 - If the database schema version is newer than the newest migration available in the code, startup throws instead of running against an unknown schema.
 - Each successfully applied migration logs `[db] Migrated database to version N`.
 
-The initial (v1) migration creates the `boards` and `suggestions` tables, the foreign key from `suggestions.board_id` to `boards.id` with `ON DELETE CASCADE`, and the `idx_suggestions_board_id` index. Because the tables are created with `IF NOT EXISTS`, databases created before version tracking are adopted and stamped as version 1 on first startup. There are no down migrations; restore a backup or add a new compensating migration to roll back a schema change.
+The initial (v1) migration creates the `boards` and `suggestions` tables, the foreign key from `suggestions.board_id` to `boards.id` with `ON DELETE CASCADE`, and the `idx_suggestions_board_id` index. Because the tables are created with `IF NOT EXISTS`, databases created before version tracking are adopted and stamped as version 1 on first startup.
+
+Migration v2 adds the `edited` column (`INTEGER NOT NULL DEFAULT 0`) to `boards`. Existing and new boards start with `edited = 0`; it is set to `1` when an admin changes the board's title. There are no down migrations; restore a backup or add a new compensating migration to roll back a schema change.
 
 Each startup also configures connection pragmas: foreign keys are enabled, `journal_mode = WAL`, `synchronous = NORMAL`, and `busy_timeout = 5000` (5 seconds). WAL mode creates `boards.db-wal` and `boards.db-shm` sidecar files alongside the database. Include those files when backing up or copying an idle database, and make sure the database directory is writable. The Docker image runs from `/data` with a volume mounted there, so its default database is `/data/boards.db` with the sidecar files kept on the same volume; set `DB_PATH` to use a different path.
 
@@ -122,9 +124,17 @@ Base path: `/api/boards`. Request and response bodies are JSON. Errors have the 
 | `GET` | `/:slug?page=1&limit=10` | Public | Get a board. `isAdmin` reflects the caller's cookie. Admins receive one page of suggestions plus `pagination` metadata; non-admins receive `suggestions: []` and zeroed pagination. |
 | `POST` | `/:slug/suggestions` | Public | Add a suggestion (201). |
 | `GET` | `/:slug/suggestions?page=1&limit=10` | Admin cookie | Get one page of suggestions, newest first, with `pagination` metadata. |
-| `PATCH` | `/:slug` | Admin cookie | Rename the board. |
+| `PATCH` | `/:slug` | Admin cookie | Rename the board; sets `edited` to `true` when the title changes. |
 | `DELETE` | `/:slug/suggestions/:suggestionId` | Admin cookie | Delete a suggestion owned by the board. |
 | `GET` | `/:slug/claim?token=<admin token>` | Claim token | Set the admin cookie and redirect (302) to `<FRONTEND_URL>/b/<slug>`. |
+
+### Edited flag
+
+Board responses include an `edited` boolean. It is `false` for a newly created board, becomes `true` the first time an admin changes the title through `PATCH /:slug`, and stays `true` on later renames. Saving the current title again does not set it. A successful rename returns the updated flag:
+
+```json
+{ "slug": "Ab3dEf9h", "title": "Updated Roadmap", "edited": true }
+```
 
 ### Validation
 
@@ -171,6 +181,7 @@ Admin suggestion responses from both `GET /:slug` and `GET /:slug/suggestions` a
 {
   "slug": "Ab3dEf9h",
   "title": "Roadmap",
+  "edited": false,
   "shareUrl": "/b/Ab3dEf9h",
   "claimUrl": "/api/boards/Ab3dEf9h/claim?token=<64-character token>"
 }

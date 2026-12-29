@@ -21,6 +21,10 @@ const migrations: string[] = [
 
   CREATE INDEX IF NOT EXISTS idx_suggestions_board_id ON suggestions(board_id);
   `,
+  // v2: Track whether a board's title has been edited
+  `
+  ALTER TABLE boards ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function runMigrations(db: Database): void {

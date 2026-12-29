@@ -8,6 +8,7 @@ export interface BoardRow {
   slug: string;
   title: string;
   admin_token_hash: string;
+  edited: number;
   created_at: string;
 }
 
@@ -56,7 +57,17 @@ export function createBoard(title: string) {
 }
 
 export function updateBoardTitle(boardId: string, title: string) {
-  db.query('UPDATE boards SET title = ? WHERE id = ?').run(title, boardId);
+  db.query(
+    `UPDATE boards
+     SET edited = CASE WHEN title <> ? THEN 1 ELSE edited END,
+         title = ?
+     WHERE id = ?`
+  ).run(title, title, boardId);
+
+  const row = db.query('SELECT edited FROM boards WHERE id = ?').get(boardId) as {
+    edited: number;
+  } | null;
+  return row?.edited === 1;
 }
 
 function countSuggestionsByBoardId(boardId: string) {
