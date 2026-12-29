@@ -156,4 +156,4 @@ This repository is the API backend only. `shareUrl`, the root redirect, and the 
 - The claim URL contains the raw admin token and is sent as a query parameter; avoid logging URLs containing it and do not share it.
 - There is no rate limiting, CSRF token layer, CORS configuration, or account system. `SameSite=Lax` cookies prevent most cross-site cookie-bearing requests, but add explicit protections before exposing the API to untrusted origins.
 - Suggestion visibility is enforced server-side: only requests with the board's admin cookie receive existing suggestions. Do not treat client-side hiding as access control.
-- Boards cannot be deleted, suggestions cannot be edited, and there is no pagination for suggestions.
+- Boards cannot be deleted, suggestions cannot be edited, and the API returns all suggestions in a single response; the frontend paginates them client-side.
