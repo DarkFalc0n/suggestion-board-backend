@@ -85,7 +85,7 @@ Base path: `/api/boards`. Request and response bodies are JSON. Errors have the 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/` | Public | Create a board. Returns the board, its links, and sets admin cookies (201). |
-| `GET` | `/:slug` | Public | Get a board and its suggestions. `isAdmin` reflects the caller's cookie. |
+| `GET` | `/:slug` | Public | Get a board. `isAdmin` reflects the caller's cookie; `suggestions` is populated only for admins and is `[]` for everyone else. |
 | `POST` | `/:slug/suggestions` | Public | Add a suggestion (201). |
 | `PATCH` | `/:slug` | Admin cookie | Rename the board. |
 | `DELETE` | `/:slug/suggestions/:suggestionId` | Admin cookie | Delete a suggestion owned by the board. |
@@ -131,7 +131,7 @@ curl -s -b cookies.txt -X PATCH http://localhost:3000/api/boards/<slug> \
   -d '{"title":"Updated Roadmap"}'
 ```
 
-Suggestion lists are returned newest first; suggestions created within the same database timestamp second are ordered by insertion order.
+Suggestion lists are returned newest first; suggestions created within the same database timestamp second are ordered by insertion order. Existing suggestions are only returned to callers presenting the board's admin cookie; non-admin `GET /:slug` responses always contain an empty `suggestions` array. `POST /:slug/suggestions` still returns only the newly created suggestion.
 
 ### Root route
 
@@ -155,4 +155,5 @@ This repository is the API backend only. `shareUrl`, the root redirect, and the 
 - Run behind HTTPS when `NODE_ENV=production`, otherwise browsers will not store the `Secure` admin cookies.
 - The claim URL contains the raw admin token and is sent as a query parameter; avoid logging URLs containing it and do not share it.
 - There is no rate limiting, CSRF token layer, CORS configuration, or account system. `SameSite=Lax` cookies prevent most cross-site cookie-bearing requests, but add explicit protections before exposing the API to untrusted origins.
+- Suggestion visibility is enforced server-side: only requests with the board's admin cookie receive existing suggestions. Do not treat client-side hiding as access control.
 - Boards cannot be deleted, suggestions cannot be edited, and there is no pagination for suggestions.

@@ -40,16 +40,20 @@ export const boardsRoute = new Hono<BoardEnv>()
       201
     );
   })
-  // Get a board + its suggestions (public + admin)
+  // Get a board. Existing suggestions are only exposed to board admins;
+  // non-admin callers receive an empty list instead.
   .get('/:slug', loadBoard, (c) => {
     const board = c.get('board');
-    const suggestions = getSuggestionsByBoardId(board.id);
+    const isAdmin = c.get('isAdmin');
+    const suggestions = isAdmin ? getSuggestionsByBoardId(board.id) : [];
+
+    c.header('Cache-Control', 'no-store');
 
     return c.json({
       slug: board.slug,
       title: board.title,
       createdAt: board.created_at,
-      isAdmin: c.get('isAdmin'),
+      isAdmin,
       suggestions,
     });
   })
