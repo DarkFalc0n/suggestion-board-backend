@@ -4,8 +4,10 @@ import { loadBoard, requireAdmin, type BoardEnv } from './boards.middleware';
 import {
   createBoard,
   createSuggestion,
+  DEFAULT_SUGGESTIONS_LIMIT,
   deleteSuggestion,
-  getSuggestionsByBoardId,
+  getPaginatedSuggestionsByBoardId,
+  MAX_SUGGESTIONS_LIMIT,
   updateBoardTitle,
 } from './boards.service';
 
@@ -15,6 +17,37 @@ async function readJsonObject(c: Context): Promise<Record<string, unknown>> {
     return {};
   }
   return body as Record<string, unknown>;
+}
+
+type ParsedPagination =
+  | { ok: true; page: number; limit: number }
+  | { ok: false; error: string };
+
+function parsePositiveInteger(value: string): number | null {
+  if (!/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function parsePagination(c: Context): ParsedPagination {
+  const pageParam = c.req.query('page');
+  const limitParam = c.req.query('limit');
+
+  const page = pageParam === undefined ? 1 : parsePositiveInteger(pageParam);
+  if (page === null) {
+    return { ok: false, error: 'page must be a positive integer' };
+  }
+
+  const limit =
+    limitParam === undefined ? DEFAULT_SUGGESTIONS_LIMIT : parsePositiveInteger(limitParam);
+  if (limit === null) {
+    return { ok: false, error: 'limit must be a positive integer' };
+  }
+  if (limit > MAX_SUGGESTIONS_LIMIT) {
+    return { ok: false, error: `limit must be at most ${MAX_SUGGESTIONS_LIMIT}` };
+  }
+
+  return { ok: true, page, limit };
 }
 
 export const boardsRoute = new Hono<BoardEnv>()
@@ -41,11 +74,29 @@ export const boardsRoute = new Hono<BoardEnv>()
     );
   })
   // Get a board. Existing suggestions are only exposed to board admins;
-  // non-admin callers receive an empty list instead.
+  // non-admin callers receive an empty list instead. Admins get one page of
+  // suggestions at a time, newest first, with pagination metadata.
   .get('/:slug', loadBoard, (c) => {
     const board = c.get('board');
     const isAdmin = c.get('isAdmin');
-    const suggestions = isAdmin ? getSuggestionsByBoardId(board.id) : [];
+    const parsed = parsePagination(c);
+    if (!parsed.ok) {
+      return c.json({ error: parsed.error }, 400);
+    }
+
+    const suggestionsPage = isAdmin
+      ? getPaginatedSuggestionsByBoardId(board.id, parsed.page, parsed.limit)
+      : {
+          suggestions: [],
+          pagination: {
+            page: parsed.page,
+            limit: parsed.limit,
+            total: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        };
 
     c.header('Cache-Control', 'no-store');
 
@@ -54,7 +105,7 @@ export const boardsRoute = new Hono<BoardEnv>()
       title: board.title,
       createdAt: board.created_at,
       isAdmin,
-      suggestions,
+      ...suggestionsPage,
     });
   })
   // Add a resolution suggestion
@@ -71,6 +122,17 @@ export const boardsRoute = new Hono<BoardEnv>()
 
     const suggestion = createSuggestion(board.id, content, authorName);
     return c.json(suggestion, 201);
+  })
+  // Admin-only: Get one page of suggestions, newest first
+  .get('/:slug/suggestions', loadBoard, requireAdmin, (c) => {
+    const board = c.get('board');
+    const parsed = parsePagination(c);
+    if (!parsed.ok) {
+      return c.json({ error: parsed.error }, 400);
+    }
+
+    c.header('Cache-Control', 'no-store');
+    return c.json(getPaginatedSuggestionsByBoardId(board.id, parsed.page, parsed.limit));
   })
   // Admin-only: Delete a suggestion
   .delete('/:slug/suggestions/:suggestionId', loadBoard, requireAdmin, (c) => {

@@ -18,6 +18,23 @@ export interface SuggestionRow {
   created_at: string;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface PaginatedSuggestions {
+  suggestions: SuggestionRow[];
+  pagination: PaginationMeta;
+}
+
+export const DEFAULT_SUGGESTIONS_LIMIT = 10;
+export const MAX_SUGGESTIONS_LIMIT = 100;
+
 export function findBoardBySlug(slug: string) {
   return db.query('SELECT * FROM boards WHERE slug = ?').get(slug) as BoardRow | null;
 }
@@ -42,15 +59,45 @@ export function updateBoardTitle(boardId: string, title: string) {
   db.query('UPDATE boards SET title = ? WHERE id = ?').run(title, boardId);
 }
 
-export function getSuggestionsByBoardId(boardId: string) {
-  return db
+function countSuggestionsByBoardId(boardId: string) {
+  const row = db
+    .query('SELECT COUNT(*) AS total FROM suggestions WHERE board_id = ?')
+    .get(boardId) as { total: number };
+  return row.total;
+}
+
+export function getPaginatedSuggestionsByBoardId(
+  boardId: string,
+  page: number,
+  limit: number
+): PaginatedSuggestions {
+  const total = countSuggestionsByBoardId(boardId);
+  const totalPages = Math.ceil(total / limit);
+  const rawOffset = (page - 1) * limit;
+  const offset = Number.isSafeInteger(rawOffset) ? rawOffset : Number.MAX_SAFE_INTEGER;
+
+  // Newest first; rowid breaks ties for suggestions created within the same second.
+  const suggestions = db
     .query(
       `SELECT id, content, author_name, created_at
        FROM suggestions
        WHERE board_id = ?
-       ORDER BY created_at DESC, rowid DESC`
+       ORDER BY created_at DESC, rowid DESC
+       LIMIT ? OFFSET ?`
     )
-    .all(boardId) as SuggestionRow[];
+    .all(boardId, limit, offset) as SuggestionRow[];
+
+  return {
+    suggestions,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
+    },
+  };
 }
 
 export function createSuggestion(boardId: string, content: string, authorName: string) {
