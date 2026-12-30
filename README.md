@@ -74,7 +74,9 @@ Migrations are ordered SQL blocks in the `migrations` array in `src/migrations.t
 
 The initial (v1) migration creates the `boards` and `suggestions` tables, the foreign key from `suggestions.board_id` to `boards.id` with `ON DELETE CASCADE`, and the `idx_suggestions_board_id` index. Because the tables are created with `IF NOT EXISTS`, databases created before version tracking are adopted and stamped as version 1 on first startup.
 
-Migration v2 adds the `edited` column (`INTEGER NOT NULL DEFAULT 0`) to `boards`. Existing and new boards start with `edited = 0`; it is set to `1` when an admin changes the board's title. There are no down migrations; restore a backup or add a new compensating migration to roll back a schema change.
+Migration v2 adds the `edited` column (`INTEGER NOT NULL DEFAULT 0`) to `boards`. Existing and new boards start with `edited = 0`; it is set to `1` when an admin changes the board's title.
+
+Migration v3 adds the required owner `name` column (`TEXT NOT NULL DEFAULT 'Anonymous'`). Existing boards are backfilled with `Anonymous`, while new boards must provide a name through the API. There are no down migrations; restore a backup or add a new compensating migration to roll back a schema change.
 
 Each startup also configures connection pragmas: foreign keys are enabled, `journal_mode = WAL`, `synchronous = NORMAL`, and `busy_timeout = 5000` (5 seconds). WAL mode creates `boards.db-wal` and `boards.db-shm` sidecar files alongside the database. Include those files when backing up or copying an idle database, and make sure the database directory is writable. The Docker image runs from `/data` with a volume mounted there, so its default database is `/data/boards.db` with the sidecar files kept on the same volume; set `DB_PATH` to use a different path.
 
@@ -120,13 +122,23 @@ Base path: `/api/boards`. Request and response bodies are JSON. Errors have the 
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/` | Public | Create a board. Returns the board, its links, and sets admin cookies (201). |
+| `POST` | `/` | Public | Create a board from `title` and required `name`. Returns the board, its links, and sets admin cookies (201). |
 | `GET` | `/:slug?page=1&limit=10` | Public | Get a board. `isAdmin` reflects the caller's cookie. Admins receive one page of suggestions plus `pagination` metadata; non-admins receive `suggestions: []` and zeroed pagination. |
 | `POST` | `/:slug/suggestions` | Public | Add a suggestion (201). |
 | `GET` | `/:slug/suggestions?page=1&limit=10` | Admin cookie | Get one page of suggestions, newest first, with `pagination` metadata. |
 | `PATCH` | `/:slug` | Admin cookie | Rename the board; sets `edited` to `true` when the title changes. |
 | `DELETE` | `/:slug/suggestions/:suggestionId` | Admin cookie | Delete a suggestion owned by the board. |
 | `GET` | `/:slug/claim?token=<admin token>` | Claim token | Set the admin cookie and redirect (302) to `<FRONTEND_URL>/b/<slug>`. |
+
+### Owner name
+
+Creating a board requires a `name` (trimmed string, 1–50 characters) in addition to `title`. Board responses expose it as `name`; the frontend renders it above the title as `{name}'s board`.
+
+Legacy boards created before v3 are backfilled with `Anonymous`, because the database never stored owner identity (only an admin-token hash). If you know the real owners of specific legacy boards, update those rows directly, for example:
+
+```sql
+UPDATE boards SET name = 'Alex' WHERE slug = 'Ab3dEf9h';
+```
 
 ### Edited flag
 
@@ -139,9 +151,10 @@ Board responses include an `edited` boolean. It is `false` for a newly created b
 ### Validation
 
 - `title`: trimmed string, 1–100 characters.
+- `name`: required owner name, trimmed string, 1–50 characters.
 - `content`: trimmed string, 1–500 characters.
 - `authorName`: optional string, trimmed and truncated to 50 characters; empty, missing, or non-string values become `Anonymous`.
-- Malformed JSON, `null`, and non-string or missing `title`/`content` values produce a `400` validation error instead of a server error.
+- Malformed JSON, `null`, and non-string or missing `title`/`name`/`content` values produce a `400` validation error instead of a server error.
 
 ### Pagination
 
@@ -181,6 +194,7 @@ Admin suggestion responses from both `GET /:slug` and `GET /:slug/suggestions` a
 {
   "slug": "Ab3dEf9h",
   "title": "Roadmap",
+  "name": "Alex",
   "edited": false,
   "shareUrl": "/b/Ab3dEf9h",
   "claimUrl": "/api/boards/Ab3dEf9h/claim?token=<64-character token>"
@@ -193,7 +207,7 @@ Admin suggestion responses from both `GET /:slug` and `GET /:slug/suggestions` a
 # Create a board and save the admin cookies
 curl -s -c cookies.txt -X POST http://localhost:3000/api/boards \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Roadmap"}'
+  -d '{"title":"Roadmap","name":"Alex"}'
 
 # Read the board (replace <slug> with the returned slug)
 curl -s http://localhost:3000/api/boards/<slug>

@@ -56,18 +56,24 @@ export const boardsRoute = new Hono<BoardEnv>()
   .post('/', async (c) => {
     const body = await readJsonObject(c);
     const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
 
     if (!title || title.length > 100) {
       return c.json({ error: 'Title is required (max 100 chars)' }, 400);
     }
 
-    const { slug, rawAdminToken } = createBoard(title);
+    if (!name || name.length > 50) {
+      return c.json({ error: 'Name is required (max 50 chars)' }, 400);
+    }
+
+    const { slug, rawAdminToken } = createBoard(title, name);
     setAdminCookie(c, slug, rawAdminToken);
 
     return c.json(
       {
         slug,
         title,
+        name,
         edited: false,
         shareUrl: `/b/${slug}`,
         claimUrl: `/api/boards/${slug}/claim?token=${rawAdminToken}`,
@@ -105,6 +111,7 @@ export const boardsRoute = new Hono<BoardEnv>()
     return c.json({
       slug: board.slug,
       title: board.title,
+      name: board.name,
       createdAt: board.created_at,
       isAdmin,
       edited: board.edited === 1,

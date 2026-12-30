@@ -25,6 +25,10 @@ const migrations: string[] = [
   `
   ALTER TABLE boards ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
   `,
+  // v3: Required board owner name; legacy rows fall back to Anonymous
+  `
+  ALTER TABLE boards ADD COLUMN name TEXT NOT NULL DEFAULT 'Anonymous';
+  `,
 ];
 
 export function runMigrations(db: Database): void {

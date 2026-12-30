@@ -1,6 +1,5 @@
 import { cors } from 'hono/cors';
 import { DEVELOPMENT_FRONTEND_URL, PRODUCTION_FRONTEND_URL } from './frontend';
-
 export const DEFAULT_CORS_ORIGINS = [PRODUCTION_FRONTEND_URL, DEVELOPMENT_FRONTEND_URL];
 
 export function parseCorsOrigins(raw: string | undefined): string[] {

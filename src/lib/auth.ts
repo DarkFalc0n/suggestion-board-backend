@@ -22,7 +22,7 @@ export function setAdminCookie(c: Context, slug: string, rawToken: string) {
     secure: IS_PROD,
     sameSite: 'Lax' as const,
     path: '/',
-    maxAge: 365 * 24 * 60 * 60, // Hono expects seconds
+    maxAge: 365 * 24 * 60 * 60,
   };
   setCookie(c, `board_admin_${slug}`, rawToken, cookieOptions);
   setCookie(c, 'last_board', slug, cookieOptions);

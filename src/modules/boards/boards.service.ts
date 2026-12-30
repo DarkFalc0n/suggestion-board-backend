@@ -7,6 +7,7 @@ export interface BoardRow {
   id: string;
   slug: string;
   title: string;
+  name: string;
   admin_token_hash: string;
   edited: number;
   created_at: string;
@@ -40,20 +41,17 @@ export function findBoardBySlug(slug: string) {
   return db.query('SELECT * FROM boards WHERE slug = ?').get(slug) as BoardRow | null;
 }
 
-export function createBoard(title: string) {
+export function createBoard(title: string, name: string) {
   const id = nanoid();
   const slug = nanoid(8);
   const rawAdminToken = randomBytes(32).toString('hex');
   const adminTokenHash = hashToken(rawAdminToken);
 
-  db.query('INSERT INTO boards (id, slug, title, admin_token_hash) VALUES (?, ?, ?, ?)').run(
-    id,
-    slug,
-    title,
-    adminTokenHash
-  );
+  db.query(
+    'INSERT INTO boards (id, slug, title, name, admin_token_hash) VALUES (?, ?, ?, ?, ?)'
+  ).run(id, slug, title, name, adminTokenHash);
 
-  return { slug, title, rawAdminToken };
+  return { slug, title, name, rawAdminToken };
 }
 
 export function updateBoardTitle(boardId: string, title: string) {
